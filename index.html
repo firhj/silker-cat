@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silker Cat</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; height: 100vh; overflow: hidden; }
+        #app { height: 100vh; display: flex; flex-direction: column; }
+
+        .app-header { display: flex; align-items: center; padding: 0 20px; height: 60px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.08); z-index: 10; }
+        .brand { font-size: 18px; font-weight: 700; color: #409EFF; white-space: nowrap; margin-right: 20px; }
+        .action-area { flex: 1; display: flex; align-items: center; gap: 8px; }
+        .lang-area { margin-left: auto; white-space: nowrap; }
+
+        .hero-bar { display: flex; align-items: center; justify-content: center; padding: 10px 20px; background: linear-gradient(135deg, #409EFF 0%, #337ecc 100%); color: #fff; }
+        .hero-bar .hero-title { font-size: 20px; font-weight: 600; letter-spacing: 0.5px; text-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+        .hero-bar .hero-icon { font-size: 24px; margin-right: 10px; }
+
+        .app-body { flex: 1; display: flex; overflow: hidden; }
+        .app-sidebar { width: 220px; background: #fff; border-right: 1px solid #e4e7ed; display: flex; flex-direction: column; overflow: hidden; }
+        .sidebar-header { padding: 12px 16px; font-size: 13px; color: #909399; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+        .category-list { flex: 1; overflow-y: auto; padding: 0 8px; }
+        .category-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 2px 0; border-radius: 8px; cursor: pointer; transition: background 0.15s; font-size: 14px; color: #606266; user-select: none; }
+        .category-item:hover { background: #f5f7fa; }
+        .category-item.active { background: #ecf5ff; color: #409EFF; font-weight: 600; }
+        .category-item .cat-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .category-item .cat-count { margin-left: 8px; font-size: 12px; color: #909399; background: #f0f2f5; padding: 1px 8px; border-radius: 10px; }
+        .category-item.active .cat-count { background: #d9ecff; color: #409EFF; }
+        .category-item .cat-actions { display: flex; gap: 2px; margin-left: 4px; }
+        .category-item .cat-actions .el-button--small { padding: 2px; }
+        .category-item.cat-all { font-weight: 600; }
+        .sidebar-footer { padding: 10px 16px; border-top: 1px solid #ebeef5; }
+        .sidebar-footer .el-button { width: 100%; }
+
+        .app-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f0f2f5; }
+        .main-toolbar { padding: 10px 20px; background: #f0f2f5; }
+        .main-content { flex: 1; padding: 0 20px 10px; overflow: hidden; display: flex; flex-direction: column; }
+        .skill-table-wrapper { flex: 1; overflow: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .table-footer { padding: 6px 0; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #909399; }
+        .batch-bar { padding: 8px 16px; background: #ecf5ff; border-radius: 6px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+        .el-table { font-size: 13px; table-layout: fixed; }
+        .el-table th.el-table__cell { background: #fafafa; color: #606266; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+        .el-table .cell { overflow: hidden; text-overflow: ellipsis; }
+        .category-tag { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 12px; }
+        .category-tag.cat-development { background: #ecf5ff; color: #409EFF; }
+        .category-tag.cat-productivity { background: #fef0f0; color: #F56C6C; }
+        .category-tag.cat-system { background: #f0f9eb; color: #67C23A; }
+        .category-tag.cat-communication { background: #fdf6ec; color: #E6A23C; }
+        .category-tag.cat-design { background: #f4f0fe; color: #9b59b6; }
+        .category-tag.cat-custom { background: #f5f7fa; color: #909399; }
+        .category-tag.cat-default { background: #ecf5ff; color: #409EFF; }
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 0; color: #c0c4cc; }
+        .empty-state .empty-icon { font-size: 48px; margin-bottom: 16px; }
+        .empty-state .empty-text { font-size: 14px; }
+
+        .scan-status { font-size: 12px; padding: 2px 10px; border-radius: 10px; margin-left: 8px; font-weight: 600; }
+        .scan-status.scanning { background: #fdf6ec; color: #E6A23C; }
+        .scan-status.completed { background: #f0f9eb; color: #67C23A; }
+        .scan-status.stopped { background: #f4f4f5; color: #909399; }
+
+        .scan-path-hint { font-size: 12px; color: #909399; margin-top: 4px; }
+
+        @media (max-width: 768px) {
+            .app-sidebar { width: 180px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container style="height:100vh;flex-direction:column;">
+            <div style="display:flex;flex-direction:column;flex-shrink:0;">
+                <el-header height="60px" class="app-header">
+                    <span class="brand">Silker Cat</span>
+                    <div class="action-area">
+                        <el-dropdown @command="handleImportCmd" trigger="click">
+                            <el-button type="primary" size="default" style="min-width:100px">
+                                {{ t('import') }}<el-icon style="margin-left:4px"><ArrowDown /></el-icon>
+                            </el-button>
+                            <template #dropdown>
+                                <el-dropdown-menu>
+                                    <el-dropdown-item command="folder">{{ t('importFolder') }}</el-dropdown-item>
+                                    <el-dropdown-item command="path">{{ t('importFolderPath') }}</el-dropdown-item>
+                                    <el-dropdown-item command="json">{{ t('importJson') }}</el-dropdown-item>
+                                </el-dropdown-menu>
+                            </template>
+                        </el-dropdown>
+                        <el-button @click="handleExport" size="default" style="min-width:100px">{{ t('export') }}</el-button>
+                        <el-button @click="handleRefresh" size="default" :loading="scanning">{{ scanning ? t('scanning') : t('refresh') }}</el-button>
+                        <span v-if="scanStatus" class="scan-status" :class="scanStatus">{{ t('scanStatus_' + scanStatus) }}</span>
+                        <el-button @click="confirmStopScan" size="default" type="warning" :disabled="!scanning">{{ t('stop') }}</el-button>
+                    </div>
+                    <div class="lang-area">
+                        <el-button @click="switchLanguage" size="small" round>
+                            {{ language === 'zh-CN' ? '🌐 EN' : '🌐 中文' }}
+                        </el-button>
+                    </div>
+                </el-header>
+                <div class="hero-bar">
+                    <span class="hero-icon">🐱</span>
+                    <span class="hero-title">Managing Your Skills</span>
+                </div>
+            </div>
+
+            <el-container class="app-body">
+                <el-aside width="220px" class="app-sidebar">
+                    <div class="sidebar-header">{{ t('categories') }}</div>
+                    <div class="category-list" ref="categoryListRef">
+                        <div class="category-item cat-all"
+                             :class="{ 'active': currentCategory === 'cat-all' }"
+                             @click="switchCategory('cat-all')">
+                            <span class="cat-name">{{ translateCategoryName('全部') }}</span>
+                            <span class="cat-count">{{ categoryCounts['cat-all'] || 0 }}</span>
+                        </div>
+                        <div v-for="cat in displayCategories" :key="cat.id"
+                             class="category-item"
+                             :class="{ 'active': currentCategory === cat.id }"
+                             :data-id="cat.id"
+                             @click="switchCategory(cat.id)">
+                            <span class="cat-name">{{ cat.displayName }}</span>
+                            <span class="cat-count">{{ categoryCounts[cat.id] || 0 }}</span>
+                            <span class="cat-actions">
+                                <el-button link size="small" @click.stop="openEditCategory(cat)">
+                                    <el-icon><Edit /></el-icon>
+                                </el-button>
+                                <el-button link size="small" type="danger" @click.stop="confirmDeleteCategory(cat)">
+                                    <el-icon><Delete /></el-icon>
+                                </el-button>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="sidebar-footer">
+                        <el-button @click="openNewCategory" size="small">{{ t('addCategory') }}</el-button>
+                    </div>
+                </el-aside>
+
+                <el-main class="app-main">
+                    <div class="main-toolbar">
+                        <el-input v-model="searchKeyword" :placeholder="t('searchPlaceholder')" clearable size="default" style="max-width:400px">
+                            <template #prefix><el-icon><Search /></el-icon></template>
+                        </el-input>
+                    </div>
+
+                    <div class="main-content">
+                        <div v-if="selectedSkills.length > 0" class="batch-bar">
+                            <span>{{ t('selectedCount', { count: selectedSkills.length }) }}</span>
+                            <el-button size="small" type="danger" @click="confirmBatchDelete">{{ t('batchDelete') }}</el-button>
+                            <el-button size="small" @click="clearSelection">{{ t('clearSelection') }}</el-button>
+                        </div>
+
+                        <div class="skill-table-wrapper">
+                            <el-table :data="filteredSkills" style="width:100%"
+                                      @selection-change="onSelectionChange"
+                                      @header-dragend="onColumnResize"
+                                      ref="tableRef" stripe highlight-current-row>
+                                <el-table-column type="selection" width="45"></el-table-column>
+                                <el-table-column :label="t('colCategory')" :width="columnWidths[1] || 110" resizable>
+                                    <template #default="scope">
+                                        <span class="category-tag" :class="getCategoryColorClass(scope.row.category || '自定义分类')">{{ scope.row.category || t('emptyCategoryDefault') }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="name" :label="t('colName')" :width="columnWidths[2] || 180" resizable show-overflow-tooltip></el-table-column>
+                                <el-table-column prop="description" :label="t('colDescription')" :width="columnWidths[3] || 280" resizable show-overflow-tooltip>
+                                    <template #default="scope">
+                                        <span style="color:#909399">{{ scope.row.description || '-' }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="comment" :label="t('colComment')" :width="columnWidths[4] || 140" resizable show-overflow-tooltip>
+                                    <template #default="scope">
+                                        <span style="color:#909399">{{ scope.row.comment || '-' }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column :label="t('colAction')" :width="columnWidths[5] || 200" resizable fixed="right">
+                                    <template #default="scope">
+                                        <el-button link type="primary" size="small" @click="openEditDialog(scope.row)">{{ t('edit') }}</el-button>
+                                        <el-button link type="danger" size="small" @click="confirmDeleteSkill(scope.row)">{{ t('delete') }}</el-button>
+                                        <el-button link type="info" size="small" @click="openSkillFolder(scope.row)">{{ t('openFolder') }}</el-button>
+                                    </template>
+                                </el-table-column>
+                                <template #empty>
+                                    <div class="empty-state">
+                                        <div class="empty-icon">📋</div>
+                                        <div class="empty-text">{{ searchKeyword ? t('noSearchResults') : t('noSkillsFound') }}</div>
+                                    </div>
+                                </template>
+                            </el-table>
+                        </div>
+
+                        <div class="table-footer">
+                            <span>{{ t('totalItems', { count: filteredSkills.length }) }}</span>
+                        </div>
+                    </div>
+                </el-main>
+            </el-container>
+        </el-container>
+
+        <!-- Edit Skill Dialog -->
+        <el-dialog v-model="dialogEditVisible" :title="t('editSkill')" width="520px" :close-on-click-modal="false">
+            <el-form :model="editForm" label-width="90px">
+                <el-form-item :label="t('skillName')">
+                    <el-input v-model="editForm.name"></el-input>
+                </el-form-item>
+                <el-form-item :label="t('description')">
+                    <el-input v-model="editForm.description" type="textarea" :rows="3"></el-input>
+                </el-form-item>
+                <el-form-item :label="t('colCategory')">
+                    <el-select v-model="editForm.category" style="width:100%" placeholder="Select category">
+                        <el-option v-for="cat in editableCategories" :key="cat.id" :label="cat.displayName" :value="cat.name"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item :label="t('comment')">
+                    <el-input v-model="editForm.comment" type="textarea" :rows="2"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="dialogEditVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="primary" @click="submitEdit">{{ t('save') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- New/Edit Category Dialog -->
+        <el-dialog v-model="dialogCategoryVisible" :title="dialogCategoryMode === 'new' ? t('newCategory') : t('editCategory')" width="420px" :close-on-click-modal="false">
+            <el-form :model="categoryForm" label-width="90px">
+                <el-form-item :label="t('categoryName')">
+                    <el-input v-model="categoryForm.name" @keyup.enter="submitCategory"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="dialogCategoryVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="primary" @click="submitCategory">{{ t('save') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Delete Skill Confirm -->
+        <el-dialog v-model="dialogDeleteVisible" :title="t('confirmDelete')" width="420px">
+            <p>{{ t('confirmDeleteMsg') }}</p>
+            <p style="font-weight:600;margin-top:8px;color:#E6A23C">{{ deleteTarget?.name }}</p>
+            <template #footer>
+                <el-button @click="dialogDeleteVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="danger" @click="doDeleteSkill">{{ t('confirm') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Batch Delete Confirm -->
+        <el-dialog v-model="dialogDeleteBatchVisible" :title="t('batchDelete')" width="420px">
+            <p>{{ t('confirmDeleteBatch', { count: selectedSkills.length }) }}</p>
+            <template #footer>
+                <el-button @click="dialogDeleteBatchVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="danger" @click="doBatchDelete">{{ t('confirm') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Delete Category Confirm -->
+        <el-dialog v-model="dialogDeleteCatVisible" :title="t('deleteCategory')" width="420px">
+            <p>{{ t('confirmDeleteCategory') }}</p>
+            <p style="font-weight:600;margin-top:8px;color:#E6A23C">{{ deleteCatTarget?.displayName || deleteCatTarget?.name }}</p>
+            <div v-if="deleteCategoryAffectedCount > 0" style="margin-top:8px">
+                <el-tag type="warning" size="small">{{ t('affectedSkills', { count: deleteCategoryAffectedCount }) }}</el-tag>
+            </div>
+            <p style="font-size:12px;color:#909399;margin-top:4px;">{{ t('deleteCategoryMsg') }}</p>
+            <template #footer>
+                <el-button @click="dialogDeleteCatVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="danger" @click="doDeleteCategory">{{ t('confirm') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Stop Scan Confirm -->
+        <el-dialog v-model="dialogStopScanVisible" :title="t('confirmStopScan')" width="420px">
+            <p>{{ t('confirmStopScanMsg') }}</p>
+            <template #footer>
+                <el-button @click="dialogStopScanVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="warning" @click="doStopScan">{{ t('confirm') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Path Import Dialog -->
+        <el-dialog v-model="dialogPathImportVisible" :title="t('importFolderPath')" width="520px" :close-on-click-modal="false">
+            <el-form label-width="90px">
+                <el-form-item :label="t('folderPath')">
+                    <el-input v-model="pathImportValue" :placeholder="t('folderPathPlaceholder')" @keyup.enter="handlePathImport"></el-input>
+                </el-form-item>
+            </el-form>
+            <div style="font-size:12px;color:#909399;padding-left:90px;">{{ t('folderPathHint') }}</div>
+            <template #footer>
+                <el-button @click="dialogPathImportVisible = false">{{ t('cancel') }}</el-button>
+                <el-button type="primary" @click="handlePathImport">{{ t('scan') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Save Before Close Dialog -->
+        <el-dialog v-model="dialogSaveCloseVisible" :title="t('saveBeforeClose')" width="420px" :close-on-click-modal="false" :show-close="false">
+            <p>{{ t('saveBeforeCloseMsg') }}</p>
+            <template #footer>
+                <el-button @click="handleDiscardClose">{{ t('discardAndClose') }}</el-button>
+                <el-button type="primary" @click="handleSaveAndClose">{{ t('saveOnClose') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- Import Result Dialog -->
+        <el-dialog v-model="dialogImportVisible" :title="t('scanResult')" width="560px">
+            <div v-if="importResult" style="line-height:2">
+                <p>{{ t('scanComplete') }}</p>
+                <el-divider></el-divider>
+                <el-tag type="success" size="small" style="margin-right:8px">{{ t('added') }}: {{ importResult.added || 0 }}</el-tag>
+                <el-tag type="warning" size="small" style="margin-right:8px">{{ t('updated') }}: {{ importResult.updated || 0 }}</el-tag>
+                <el-tag type="danger" size="small">{{ t('removed') }}: {{ importResult.removed || 0 }}</el-tag>
+
+                <div v-if="importResult.addedSkills && importResult.addedSkills.length" style="margin-top:12px">
+                    <p style="font-size:13px;font-weight:600;color:#67C23A;">+ {{ t('added') }} ({{ importResult.addedSkills.length }})</p>
+                    <p v-for="s in importResult.addedSkills" :key="s.id" style="font-size:12px;color:#909399;margin:2px 0;padding-left:8px;">• {{ s.name }}</p>
+                </div>
+                <div v-if="importResult.updatedSkills && importResult.updatedSkills.length" style="margin-top:8px">
+                    <p style="font-size:13px;font-weight:600;color:#E6A23C;">~ {{ t('updated') }} ({{ importResult.updatedSkills.length }})</p>
+                    <p v-for="s in importResult.updatedSkills" :key="s.id" style="font-size:12px;color:#909399;margin:2px 0;padding-left:8px;">• {{ s.name }}</p>
+                </div>
+                <div v-if="importResult.removedSkills && importResult.removedSkills.length" style="margin-top:8px">
+                    <p style="font-size:13px;font-weight:600;color:#F56C6C;">- {{ t('removed') }} ({{ importResult.removedSkills.length }})</p>
+                    <p v-for="s in importResult.removedSkills" :key="s.id" style="font-size:12px;color:#909399;margin:2px 0;padding-left:8px;">• {{ s.name }}</p>
+                </div>
+            </div>
+            <template #footer>
+                <el-button type="primary" @click="dialogImportVisible = false">{{ t('ok') }}</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- JSON Import (hidden file input) -->
+        <input type="file" ref="jsonFileInput" accept=".json" style="display:none" @change="onJsonFileSelected">
+        <!-- Folder Import (hidden directory input) -->
+        <input type="file" ref="folderInput" webkitdirectory style="display:none" @change="onFolderSelected">
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+
+    <script>
+    const { createApp, reactive, computed, toRefs, onMounted, nextTick, ref } = Vue
+
+    const translations = {
+        'zh-CN': {
+            appTitle: 'Silker Cat 技能管理器',
+            import: '导入',
+            importFolder: '选择文件夹',
+            importFolderPath: '输入路径扫描（快速）',
+            importJson: '从 JSON 导入',
+            export: '导出',
+            refresh: '刷新',
+            searchPlaceholder: '搜索技能名称或描述...',
+            categories: '分类',
+            addCategory: '+ 添加分类',
+            editCategory: '编辑分类',
+            deleteCategory: '删除分类',
+            newCategory: '新建分类',
+            cannotDeleteBuiltin: '内置分类不可删除',
+            categoryName: '分类名称',
+            colCategory: '分类',
+            colName: '名称',
+            colDescription: '描述',
+            colComment: '备注',
+            colAction: '操作',
+            edit: '编辑',
+            delete: '删除',
+            openFolder: '打开文件夹',
+            editSkill: '编辑技能',
+            confirmDelete: '确认删除',
+            confirmDeleteMsg: '确定要删除该技能吗？此操作不可恢复。',
+            confirmDeleteBatch: '确定要删除选中的 {count} 项技能吗？',
+            confirmDeleteCategory: '确定要删除此分类吗？',
+            deleteCategoryMsg: '删除分类后，该分类下的技能将移至"自定义分类"',
+            affectedSkills: '影响 {count} 项技能',
+            save: '保存',
+            cancel: '取消',
+            scan: '扫描',
+            scanResult: '扫描结果',
+            scanComplete: '扫描完成',
+            added: '新增',
+            updated: '更新',
+            removed: '移除',
+            imported: '导入成功',
+            skipped: '跳过（重复）',
+            importResult: '导入结果',
+            totalItems: '共 {count} 项',
+            selectedCount: '已选 {count} 项',
+            batchDelete: '删除',
+            clearSelection: '取消',
+            chooseFolder: '选择文件夹',
+            selectFolderHint: '请选择包含 SKILL.md 文件的文件夹',
+            noSkillsFound: '暂无技能，请通过"导入"添加',
+            noSearchResults: '未找到匹配的技能',
+            ok: '确定',
+            confirm: '确认',
+            skillName: '技能名称',
+            description: '描述',
+            comment: '备注',
+            selectFile: '选择文件',
+            readingFiles: '正在读取文件...',
+            scanningFolder: '正在扫描文件夹...',
+            scanning: '扫描中...',
+            scanStatus_scanning: '扫描中',
+            scanStatus_completed: '已完成',
+            scanStatus_stopped: '已停止',
+            stop: '停止',
+            confirmStopScan: '确认终止扫描',
+            confirmStopScanMsg: '确定要终止正在进行的扫描任务吗？已处理的数据将保留。',
+            scanStopped: '已停止扫描',
+            shareFolderHint: '如扫描慢，可尝试"输入路径扫描"',
+            noSourceFolder: '没有已配置的源文件夹，请先导入',
+            folderPath: '文件夹路径',
+            folderPathPlaceholder: '例如: C:\\Users\\xxx\\.trae\\skills',
+            folderPathHint: '请输入技能文件夹的完整路径（包含 SKILL.md 文件的目录）',
+            emptyCategory: '无分类',
+            emptyCategoryDefault: '自定义分类',
+            operationSuccess: '操作成功',
+            openFolderSuccess: '已打开文件夹',
+            openFolderFailed: '无法打开文件夹',
+            exportSuccess: '导出成功',
+            saveBeforeClose: '提示',
+            saveBeforeCloseMsg: '是否保存当前列表信息后再关闭页面？',
+            saveOnClose: '保存并关闭',
+            discardAndClose: '不保存直接关闭',
+            dataSaved: '数据已保存',
+        },
+        'en': {
+            appTitle: 'Silker Cat Skill Manager',
+            import: 'Import',
+            importFolder: 'Choose Folder',
+            importFolderPath: 'Enter Path (Fast)',
+            importJson: 'Import from JSON',
+            export: 'Export',
+            refresh: 'Refresh',
+            searchPlaceholder: 'Search skill name or description...',
+            categories: 'Categories',
+            addCategory: '+ Add Category',
+            editCategory: 'Edit Category',
+            deleteCategory: 'Delete Category',
+            newCategory: 'New Category',
+            cannotDeleteBuiltin: 'Built-in category cannot be deleted',
+            categoryName: 'Category Name',
+            colCategory: 'Category',
+            colName: 'Name',
+            colDescription: 'Description',
+            colComment: 'Comment',
+            colAction: 'Action',
+            edit: 'Edit',
+            delete: 'Delete',
+            openFolder: 'Open Folder',
+            editSkill: 'Edit Skill',
+            confirmDelete: 'Confirm Delete',
+            confirmDeleteMsg: 'Are you sure you want to delete this skill? This action cannot be undone.',
+            confirmDeleteBatch: 'Are you sure to delete {count} selected skills?',
+            confirmDeleteCategory: 'Are you sure to delete this category?',
+            deleteCategoryMsg: 'Skills in this category will be moved to "Custom"',
+            affectedSkills: '{count} skills affected',
+            save: 'Save',
+            cancel: 'Cancel',
+            scan: 'Scan',
+            scanResult: 'Scan Result',
+            scanComplete: 'Scan Complete',
+            added: 'Added',
+            updated: 'Updated',
+            removed: 'Removed',
+            imported: 'Imported',
+            skipped: 'Skipped (Duplicate)',
+            importResult: 'Import Result',
+            totalItems: 'Total {count} items',
+            selectedCount: '{count} selected',
+            batchDelete: 'Delete',
+            clearSelection: 'Cancel',
+            chooseFolder: 'Choose Folder',
+            selectFolderHint: 'Please select a folder containing SKILL.md files',
+            noSkillsFound: 'No skills found. Use "Import" to add skills.',
+            noSearchResults: 'No matching skills found',
+            ok: 'OK',
+            confirm: 'Confirm',
+            skillName: 'Skill Name',
+            description: 'Description',
+            comment: 'Comment',
+            selectFile: 'Select File',
+            readingFiles: 'Reading files...',
+            scanningFolder: 'Scanning folder...',
+            scanning: 'Scanning...',
+            scanStatus_scanning: 'Scanning',
+            scanStatus_completed: 'Completed',
+            scanStatus_stopped: 'Stopped',
+            stop: 'Stop',
+            confirmStopScan: 'Confirm Stop Scan',
+            confirmStopScanMsg: 'Are you sure you want to stop the scan? Already processed data will be kept.',
+            scanStopped: 'Scan stopped',
+            shareFolderHint: 'If slow, try "Enter Path" scan instead',
+            noSourceFolder: 'No source folder configured. Please import first.',
+            folderPath: 'Folder Path',
+            folderPathPlaceholder: 'e.g. C:\\Users\\xxx\\.trae\\skills',
+            folderPathHint: 'Enter the full path of the skills folder (directory containing SKILL.md files)',
+            emptyCategory: 'Uncategorized',
+            emptyCategoryDefault: 'Custom',
+            operationSuccess: 'Operation successful',
+            openFolderSuccess: 'Folder opened',
+            openFolderFailed: 'Failed to open folder',
+            exportSuccess: 'Export successful',
+            saveBeforeClose: 'Prompt',
+            saveBeforeCloseMsg: 'Save current skill list before closing?',
+            saveOnClose: 'Save and Close',
+            discardAndClose: 'Discard and Close',
+            dataSaved: 'Data saved',
+        }
+    }
+
+    const app = createApp({
+        setup() {
+            const COLUMN_DEFAULTS = [null, 110, 180, 280, 140, 200]
+            const COLUMN_WIDTH_KEY = 'silker-cat-column-widths'
+
+            function loadColumnWidths() {
+                try {
+                    const stored = localStorage.getItem(COLUMN_WIDTH_KEY)
+                    return stored ? JSON.parse(stored) : {}
+                } catch {
+                    return {}
+                }
+            }
+
+            function saveColumnWidths(widths) {
+                try {
+                    localStorage.setItem(COLUMN_WIDTH_KEY, JSON.stringify(widths))
+                } catch {}
+            }
+
+            const state = reactive({
+                skills: [],
+                categories: [],
+                currentCategory: 'cat-all',
+                searchKeyword: '',
+                selectedSkills: [],
+                language: 'zh-CN',
+                loading: false,
+                scanning: false,
+                scanStatus: '',
+
+                dialogEditVisible: false,
+                dialogCategoryVisible: false,
+                dialogCategoryMode: 'new',
+                dialogDeleteVisible: false,
+                dialogDeleteBatchVisible: false,
+                dialogDeleteCatVisible: false,
+                dialogImportVisible: false,
+                dialogStopScanVisible: false,
+                dialogSaveCloseVisible: false,
+                dialogPathImportVisible: false,
+
+                editForm: { id: '', name: '', description: '', category: '', comment: '' },
+                categoryForm: { id: '', name: '' },
+                deleteTarget: null,
+                deleteCatTarget: null,
+                deleteCategoryAffectedCount: 0,
+                scanFolderPath: '',
+                importResult: null,
+                pathImportValue: '',
+                importMethod: '',
+                columnWidths: loadColumnWidths(),
+            })
+
+            const tableRef = ref(null)
+            const jsonFileInput = ref(null)
+            const folderInput = ref(null)
+            const categoryListRef = ref(null)
+            let abortController = null
+
+            const categoryNameMap = {
+                '全部': { 'zh-CN': '全部', en: 'All' },
+                '开发工具': { 'zh-CN': '开发工具', en: 'Development' },
+                '办公效率': { 'zh-CN': '办公效率', en: 'Productivity' },
+                '系统工具': { 'zh-CN': '系统工具', en: 'System' },
+                '沟通协作': { 'zh-CN': '沟通协作', en: 'Communication' },
+                '创意设计': { 'zh-CN': '创意设计', en: 'Design' },
+                '自定义分类': { 'zh-CN': '自定义分类', en: 'Custom' },
+            }
+
+            const categoryColorMap = {
+                '开发工具': 'cat-development',
+                '办公效率': 'cat-productivity',
+                '系统工具': 'cat-system',
+                '沟通协作': 'cat-communication',
+                '创意设计': 'cat-design',
+                '自定义分类': 'cat-custom',
+            }
+
+            function translateCategoryName(name) {
+                return (categoryNameMap[name] && categoryNameMap[name][state.language]) || name
+            }
+
+            function getCategoryColorClass(name) {
+                return categoryColorMap[name] || 'cat-default'
+            }
+
+            const displayCategories = computed(() => {
+                return state.categories.filter(c => c.id !== 'cat-all')
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map(c => ({ ...c, displayName: translateCategoryName(c.name) }))
+            })
+
+            const editableCategories = computed(() => {
+                return state.categories.filter(c => c.id !== 'cat-all')
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map(c => ({ ...c, displayName: translateCategoryName(c.name) }))
+            })
+
+            const filteredSkills = computed(() => {
+                let list = state.skills
+                if (state.currentCategory !== 'cat-all') {
+                    const cat = state.categories.find(c => c.id === state.currentCategory)
+                    if (cat) {
+                        list = list.filter(s => s.category === cat.name)
+                    }
+                }
+                if (state.searchKeyword) {
+                    const kw = state.searchKeyword.toLowerCase()
+                    list = list.filter(s =>
+                        (s.name || '').toLowerCase().includes(kw) ||
+                        (s.description || '').toLowerCase().includes(kw) ||
+                        (s.comment || '').toLowerCase().includes(kw)
+                    )
+                }
+                return list
+            })
+
+            const categoryCounts = computed(() => {
+                const counts = {}
+                state.categories.forEach(c => { counts[c.id] = 0 })
+                state.skills.forEach(s => {
+                    const cat = state.categories.find(c => c.name === s.category)
+                    if (cat) {
+                        counts[cat.id] = (counts[cat.id] || 0) + 1
+                    }
+                })
+                counts['cat-all'] = state.skills.length
+                return counts
+            })
+
+            function t(key, params) {
+                const lang = state.language || 'zh-CN'
+                let text = translations[lang]?.[key] || translations['zh-CN'][key] || key
+                if (params) {
+                    Object.entries(params).forEach(([k, v]) => {
+                        text = text.replace(`{${k}}`, v)
+                    })
+                }
+                return text
+            }
+
+            async function api(endpoint, options = {}) {
+                const url = endpoint.startsWith('http') ? endpoint : endpoint
+                const res = await fetch(url, {
+                    headers: { 'Content-Type': 'application/json' },
+                    signal: abortController ? abortController.signal : undefined,
+                    ...options,
+                })
+                const data = await res.json()
+                if (data.code !== 200) {
+                    throw new Error(data.message || 'Request failed')
+                }
+                return data.data
+            }
+
+            async function loadData() {
+                try {
+                    const [skillsRes, catsRes, configRes] = await Promise.all([
+                        api('/api/skills'),
+                        api('/api/categories'),
+                        api('/api/config'),
+                    ])
+                    state.skills = (skillsRes.skills || []).map(s => ({
+                        ...s,
+                        category: s.category || '自定义分类',
+                        comment: s.comment || '',
+                        description: s.description || '',
+                    }))
+                    state.categories = catsRes.categories || []
+                    if (configRes && configRes.language) {
+                        state.language = configRes.language
+                    }
+                } catch (e) {
+                    console.error('Failed to load data:', e)
+                    ElMessage.error(e.message || 'Failed to load data')
+                }
+            }
+
+            function switchCategory(catId) {
+                state.currentCategory = catId
+                state.searchKeyword = ''
+                state.selectedSkills = []
+            }
+
+            function onSelectionChange(selection) {
+                state.selectedSkills = selection.map(s => s.id)
+            }
+
+            function onColumnResize(newWidth, oldWidth, column) {
+                const colIndex = column.no
+                if (colIndex !== undefined && colIndex !== null) {
+                    state.columnWidths[colIndex] = newWidth
+                    saveColumnWidths(state.columnWidths)
+                }
+            }
+
+            function clearSelection() {
+                state.selectedSkills = []
+                if (tableRef.value) {
+                    tableRef.value.clearSelection()
+                }
+            }
+
+            function openEditDialog(skill) {
+                state.editForm = {
+                    id: skill.id,
+                    name: skill.name,
+                    description: skill.description || '',
+                    category: skill.category || '自定义分类',
+                    comment: skill.comment || '',
+                }
+                state.dialogEditVisible = true
+            }
+
+            async function submitEdit() {
+                const updatedData = {
+                    name: state.editForm.name,
+                    description: state.editForm.description,
+                    category: state.editForm.category,
+                    comment: state.editForm.comment,
+                }
+                try {
+                    await api(`/api/skills/${state.editForm.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(updatedData),
+                    })
+                    state.dialogEditVisible = false
+                    const idx = state.skills.findIndex(s => s.id === state.editForm.id)
+                    if (idx !== -1) {
+                        Object.assign(state.skills[idx], updatedData)
+                    }
+                    ElMessage.success(t('operationSuccess'))
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            function confirmDeleteSkill(skill) {
+                state.deleteTarget = skill
+                state.dialogDeleteVisible = true
+            }
+
+            async function doDeleteSkill() {
+                if (!state.deleteTarget) return
+                try {
+                    await api(`/api/skills/${state.deleteTarget.id}`, { method: 'DELETE' })
+                    const deletedId = state.deleteTarget.id
+                    state.skills = state.skills.filter(s => s.id !== deletedId)
+                    state.dialogDeleteVisible = false
+                    state.deleteTarget = null
+                    ElMessage.success(t('operationSuccess'))
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            function confirmBatchDelete() {
+                state.dialogDeleteBatchVisible = true
+            }
+
+            async function doBatchDelete() {
+                try {
+                    const ids = [...state.selectedSkills]
+                    await api('/api/skills/batch-delete', {
+                        method: 'POST',
+                        body: JSON.stringify({ ids }),
+                    })
+                    const idSet = new Set(ids)
+                    state.skills = state.skills.filter(s => !idSet.has(s.id))
+                    state.dialogDeleteBatchVisible = false
+                    state.selectedSkills = []
+                    ElMessage.success(t('operationSuccess'))
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            async function openSkillFolder(skill) {
+                try {
+                    await api('/api/open-folder', {
+                        method: 'POST',
+                        body: JSON.stringify({ skillId: skill.id }),
+                    })
+                    ElMessage.success(t('openFolderSuccess') || 'Folder opened')
+                } catch (e) {
+                    ElMessage.error(t('openFolderFailed') || 'Failed to open folder')
+                }
+            }
+
+            function handleImportCmd(cmd) {
+                if (cmd === 'folder') {
+                    if (folderInput.value) {
+                        folderInput.value.click()
+                    }
+                } else if (cmd === 'path') {
+                    state.pathImportValue = ''
+                    state.dialogPathImportVisible = true
+                } else if (cmd === 'json') {
+                    if (jsonFileInput.value) {
+                        jsonFileInput.value.click()
+                    }
+                }
+            }
+
+            function startScan() {
+                abortController = new AbortController()
+                state.loading = true
+                state.scanning = true
+                state.scanStatus = 'scanning'
+            }
+
+            function finishScan(success) {
+                state.loading = false
+                state.scanning = false
+                state.scanStatus = success ? 'completed' : 'stopped'
+                abortController = null
+            }
+
+            function confirmStopScan() {
+                state.dialogStopScanVisible = true
+            }
+
+            function doStopScan() {
+                state.dialogStopScanVisible = false
+                if (abortController) {
+                    abortController.abort()
+                }
+                finishScan(false)
+                ElMessage.info(t('scanStopped') || 'Scan stopped')
+            }
+
+            function getSkillMdFiles(fileList) {
+                const skillFiles = []
+                for (const file of fileList) {
+                    const path = file.webkitRelativePath || file.name || ''
+                    const name = file.name || ''
+                    if (name.toLowerCase() === 'skill.md' || path.toLowerCase().endsWith('/skill.md')) {
+                        skillFiles.push(file)
+                    }
+                }
+                return skillFiles
+            }
+
+            async function onFolderSelected(event) {
+                const files = event.target.files
+                if (!files || files.length === 0) return
+
+                const skillFiles = getSkillMdFiles(files)
+                if (skillFiles.length === 0) {
+                    ElMessage.warning(t('noSkillsFound'))
+                    if (folderInput.value) folderInput.value.value = ''
+                    return
+                }
+
+                startScan()
+
+                const fileData = []
+                try {
+                    for (const file of skillFiles) {
+                        const content = await file.text()
+                        fileData.push({
+                            path: file.webkitRelativePath || file.name,
+                            content: content
+                        })
+                    }
+                } catch (e) {
+                    if (e.name === 'AbortError') {
+                        finishScan(false)
+                        if (folderInput.value) folderInput.value.value = ''
+                        return
+                    }
+                    ElMessage.error('Failed to read files')
+                    finishScan(false)
+                    if (folderInput.value) folderInput.value.value = ''
+                    return
+                }
+
+                try {
+                    const result = await api('/api/scan-files', {
+                        method: 'POST',
+                        body: JSON.stringify({ files: fileData }),
+                    })
+                    state.importResult = result
+                    state.dialogImportVisible = true
+                    state.importMethod = 'folder'
+                    await loadData()
+                    finishScan(true)
+                } catch (e) {
+                    if (e.name === 'AbortError') { finishScan(false) } else {
+                        ElMessage.error(e.message)
+                        finishScan(false)
+                    }
+                } finally {
+                    if (folderInput.value) folderInput.value.value = ''
+                }
+            }
+
+            async function handlePathImport() {
+                const folderPath = state.pathImportValue.trim()
+                if (!folderPath) {
+                    ElMessage.warning(t('folderPath') + ' is required')
+                    return
+                }
+                state.dialogPathImportVisible = false
+                startScan()
+                try {
+                    const result = await api('/api/scan', {
+                        method: 'POST',
+                        body: JSON.stringify({ folderPath }),
+                    })
+                    state.importResult = result
+                    state.dialogImportVisible = true
+                    state.importMethod = 'path'
+                    await loadData()
+                    finishScan(true)
+                } catch (e) {
+                    if (e.name === 'AbortError') { finishScan(false) } else {
+                        ElMessage.error(e.message)
+                        finishScan(false)
+                    }
+                }
+            }
+
+            async function handleRefresh() {
+                const configData = await api('/api/config').catch(() => ({}))
+                const rootPath = (configData && configData.skillsRootPath) || ''
+
+                if (state.importMethod === 'folder') {
+                    if (folderInput.value) {
+                        folderInput.value.click()
+                    }
+                    return
+                }
+
+                if (!rootPath) {
+                    ElMessage.warning(t('noSourceFolder'))
+                    return
+                }
+                startScan()
+                try {
+                    const result = await api('/api/scan', {
+                        method: 'POST',
+                        body: JSON.stringify({ folderPath: rootPath }),
+                    })
+                    await loadData()
+                    finishScan(true)
+                    const totalChanged = (result.added || 0) + (result.updated || 0) + (result.removed || 0)
+                    if (totalChanged > 0) {
+                        ElMessage.success(
+                            t('scanComplete') + ' — ' +
+                            t('added') + ': ' + (result.added || 0) + ', ' +
+                            t('updated') + ': ' + (result.updated || 0) + ', ' +
+                            t('removed') + ': ' + (result.removed || 0)
+                        )
+                    } else {
+                        ElMessage.info(t('noSearchResults'))
+                    }
+                } catch (e) {
+                    if (e.name === 'AbortError') { finishScan(false) } else {
+                        ElMessage.error(e.message)
+                        finishScan(false)
+                    }
+                }
+            }
+
+            function onJsonFileSelected(event) {
+                const file = event.target.files[0]
+                if (!file) return
+                const reader = new FileReader()
+                reader.onload = async (e) => {
+                    try {
+                        const jsonData = JSON.parse(e.target.result)
+                        const result = await api('/api/import', {
+                            method: 'POST',
+                            body: JSON.stringify(jsonData),
+                        })
+                        state.importResult = { imported: result.imported, skipped: result.skipped }
+                        state.dialogImportVisible = true
+                        state.importMethod = 'json'
+                        await loadData()
+                    } catch (err) {
+                        ElMessage.error(err.message || 'Failed to import JSON')
+                    }
+                }
+                reader.readAsText(file)
+                if (jsonFileInput.value) {
+                    jsonFileInput.value.value = ''
+                }
+            }
+
+            async function handleExport() {
+                try {
+                    const data = await api('/api/export')
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+                    a.download = `skills-export-${ts}.json`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                    ElMessage.success(t('exportSuccess') || 'Export successful')
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            function openNewCategory() {
+                state.categoryForm = { id: '', name: '' }
+                state.dialogCategoryMode = 'new'
+                state.dialogCategoryVisible = true
+            }
+
+            function openEditCategory(cat) {
+                state.categoryForm = { id: cat.id, name: cat.name }
+                state.dialogCategoryMode = 'edit'
+                state.dialogCategoryVisible = true
+            }
+
+            async function submitCategory() {
+                const { id, name } = state.categoryForm
+                if (!name.trim()) {
+                    ElMessage.warning(t('categoryName') + ' is required')
+                    return
+                }
+                try {
+                    let result
+                    if (state.dialogCategoryMode === 'new') {
+                        result = await api('/api/categories', {
+                            method: 'POST',
+                            body: JSON.stringify({ name: name.trim() }),
+                        })
+                        state.categories.push(result)
+                        state.categories.sort((a, b) => a.sortOrder - b.sortOrder)
+                    } else {
+                        result = await api(`/api/categories/${id}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ name: name.trim() }),
+                        })
+                        const catIdx = state.categories.findIndex(c => c.id === id)
+                        if (catIdx !== -1) {
+                            const oldName = state.categories[catIdx].name
+                            state.categories[catIdx].name = name.trim()
+                            state.skills.forEach(s => {
+                                if (s.category === oldName) s.category = name.trim()
+                            })
+                        }
+                    }
+                    state.dialogCategoryVisible = false
+                    ElMessage.success(t('operationSuccess'))
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            function confirmDeleteCategory(cat) {
+                state.deleteCatTarget = cat
+                state.deleteCategoryAffectedCount = state.skills.filter(s => s.category === cat.name).length
+                state.dialogDeleteCatVisible = true
+            }
+
+            async function doDeleteCategory() {
+                if (!state.deleteCatTarget) return
+                try {
+                    await api(`/api/categories/${state.deleteCatTarget.id}`, { method: 'DELETE' })
+                    const deletedName = state.deleteCatTarget.name
+                    state.categories = state.categories.filter(c => c.id !== state.deleteCatTarget.id)
+                    state.skills.forEach(s => {
+                        if (s.category === deletedName) s.category = '自定义分类'
+                    })
+                    state.dialogDeleteCatVisible = false
+                    state.deleteCatTarget = null
+                    ElMessage.success(t('operationSuccess'))
+                } catch (e) {
+                    ElMessage.error(e.message)
+                }
+            }
+
+            function switchLanguage() {
+                state.language = state.language === 'zh-CN' ? 'en' : 'zh-CN'
+                api('/api/config', {
+                    method: 'PUT',
+                    body: JSON.stringify({ language: state.language }),
+                }).catch(() => {})
+            }
+
+            async function saveDataOnClose() {
+                try {
+                    const blob = new Blob([JSON.stringify({})], { type: 'application/json' })
+                    navigator.sendBeacon('/api/save-on-close', blob)
+                } catch {}
+            }
+
+            let pendingCloseAction = null
+
+            function handleSaveAndClose() {
+                state.dialogSaveCloseVisible = false
+                saveDataOnClose()
+                ElMessage.success(t('dataSaved'))
+                if (pendingCloseAction) pendingCloseAction()
+            }
+
+            function handleDiscardClose() {
+                state.dialogSaveCloseVisible = false
+                if (pendingCloseAction) pendingCloseAction()
+            }
+
+            function setupBeforeUnload() {
+                window.addEventListener('beforeunload', (e) => {
+                    saveDataOnClose()
+                    e.preventDefault()
+                    e.returnValue = ''
+                })
+            }
+
+            function initSortable() {
+                nextTick(() => {
+                    const el = document.querySelector('.category-list')
+                    if (!el || typeof Sortable === 'undefined') return
+                    Sortable.create(el, {
+                        animation: 150,
+                        draggable: '.category-item:not(.cat-all)',
+                        onEnd: async (evt) => {
+                            const items = el.querySelectorAll('.category-item:not(.cat-all)')
+                            const orderedIds = Array.from(items).map(item => item.dataset.id)
+                            try {
+                                await api('/api/categories/reorder', {
+                                    method: 'PUT',
+                                    body: JSON.stringify({ categoryIds: orderedIds }),
+                                })
+                                await loadData()
+                            } catch (e) {
+                                ElMessage.error(e.message)
+                            }
+                        }
+                    })
+                })
+            }
+
+            onMounted(async () => {
+                await loadData()
+                initSortable()
+                setupBeforeUnload()
+                nextTick(() => {
+                    if (state.skills.length === 0) {
+                        state.pathImportValue = ''
+                        state.dialogPathImportVisible = true
+                    }
+                })
+            })
+
+            return {
+                ...toRefs(state),
+                tableRef,
+                jsonFileInput,
+                folderInput,
+                categoryListRef,
+                displayCategories,
+                editableCategories,
+                filteredSkills,
+                categoryCounts,
+                t,
+                translateCategoryName,
+                getCategoryColorClass,
+                loadData,
+                switchCategory,
+                onSelectionChange,
+                onColumnResize,
+                clearSelection,
+                openEditDialog,
+                submitEdit,
+                confirmDeleteSkill,
+                doDeleteSkill,
+                confirmBatchDelete,
+                doBatchDelete,
+                openSkillFolder,
+                handleImportCmd,
+                confirmStopScan,
+                doStopScan,
+                onFolderSelected,
+                handleRefresh,
+                handlePathImport,
+                onJsonFileSelected,
+                handleExport,
+                openNewCategory,
+                openEditCategory,
+                submitCategory,
+                confirmDeleteCategory,
+                doDeleteCategory,
+                switchLanguage,
+                handleSaveAndClose,
+                handleDiscardClose,
+            }
+        }
+    })
+
+    if (typeof ElementPlusIconsVue !== 'undefined') {
+        for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+            app.component(key, component)
+        }
+    }
+
+    app.use(ElementPlus)
+    app.mount('#app')
+    </script>
+</body>
+</html>
