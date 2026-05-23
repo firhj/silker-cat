@@ -1,6 +1,8 @@
 # 测试文件夹（不上传 Git）
 Test/
 Test/**/*
+test-skills/
+test-skills/**/*
 
 # 数据文件（自动生成，不上传 Git）
 Data/

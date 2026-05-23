@@ -386,6 +386,46 @@ def batch_delete_skills(skill_ids):
     return count
 
 
+def import_skills_from_folder(folder_path):
+    scanned = scan_folder(folder_path)
+    existing_map = {s['id']: s for s in app_state['skills']}
+    existing_ids = set(existing_map.keys())
+
+    added = []
+    updated = []
+
+    for s in scanned:
+        if s['id'] not in existing_ids:
+            s['category'] = auto_categorize(s)
+            app_state['skills'].append(s)
+            existing_ids.add(s['id'])
+            added.append(s)
+        else:
+            existing = existing_map[s['id']]
+            existing['name'] = s['name']
+            existing['description'] = s['description']
+            existing['version'] = s.get('version', '')
+            existing['sourcePath'] = s['sourcePath']
+            existing['sourceDir'] = s.get('sourceDir', existing.get('sourceDir', ''))
+            if not existing.get('category'):
+                existing['category'] = auto_categorize(s)
+            updated.append(existing)
+
+    if not app_state.get('skillsRootPath'):
+        app_state['skillsRootPath'] = folder_path
+
+    save_data()
+    return {
+        'total': len(scanned),
+        'added': len(added),
+        'updated': len(updated),
+        'removed': 0,
+        'addedSkills': added,
+        'updatedSkills': updated,
+        'removedSkills': []
+    }
+
+
 def sync_skills(folder_path):
     scanned = scan_folder(folder_path)
     scanned_ids = {s['id'] for s in scanned}
@@ -572,7 +612,7 @@ def open_skill_folder(skill_id):
     if folder is None:
         raise ValueError(
             'Folder path not available or does not exist. '
-            'Please import via the "Choose Folder" button to enable folder opening.'
+            'Please use "Enter Path Scan" to import skills with absolute paths for folder access.'
         )
 
     subprocess.Popen(['explorer', folder])
@@ -652,9 +692,13 @@ def route_scan():
     try:
         data = request.get_json(force=True)
         folder_path = data.get('folderPath', '')
+        sync_mode = data.get('sync', False)
         if not folder_path:
             return api_error('folderPath is required')
-        result = sync_skills(folder_path)
+        if sync_mode:
+            result = sync_skills(folder_path)
+        else:
+            result = import_skills_from_folder(folder_path)
         return api_response(result)
     except FileNotFoundError as e:
         return api_error(str(e), 404)
@@ -723,12 +767,6 @@ def route_scan_files():
         added = []
         updated = []
 
-        common_prefix = ''
-        if incoming:
-            paths = [Path(s['sourcePath']).parent for s in incoming if s.get('sourcePath')]
-            if paths:
-                common_prefix = str(Path(os.path.commonpath([str(p) for p in paths])))
-
         for skill in incoming:
             if skill['id'] not in existing_ids:
                 skill['category'] = auto_categorize(skill)
@@ -740,13 +778,16 @@ def route_scan_files():
                 existing['name'] = skill['name']
                 existing['description'] = skill['description']
                 existing['version'] = skill.get('version', '')
-                existing['sourcePath'] = skill['sourcePath']
+                new_path = skill['sourcePath']
+                if Path(new_path).is_absolute() or not existing.get('sourcePath') or not Path(existing['sourcePath']).is_absolute():
+                    existing['sourcePath'] = new_path
+                new_dir = skill.get('sourceDir', '')
+                if Path(new_dir).is_absolute() or not existing.get('sourceDir') or not Path(existing['sourceDir']).is_absolute():
+                    existing['sourceDir'] = new_dir
                 if not existing.get('category'):
                     existing['category'] = auto_categorize(skill)
                 updated.append(existing)
 
-        if common_prefix:
-            app_state['skillsRootPath'] = common_prefix
         save_data()
         return api_response({
             'total': len(incoming),

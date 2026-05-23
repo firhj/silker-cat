@@ -300,13 +300,15 @@
         </el-dialog>
 
         <!-- Import Result Dialog -->
-        <el-dialog v-model="dialogImportVisible" :title="t('scanResult')" width="560px">
+        <el-dialog v-model="dialogImportVisible" :title="importResultTitle" width="560px">
             <div v-if="importResult" style="line-height:2">
-                <p>{{ t('scanComplete') }}</p>
+                <p>{{ importResultSummary }}</p>
                 <el-divider></el-divider>
-                <el-tag type="success" size="small" style="margin-right:8px">{{ t('added') }}: {{ importResult.added || 0 }}</el-tag>
-                <el-tag type="warning" size="small" style="margin-right:8px">{{ t('updated') }}: {{ importResult.updated || 0 }}</el-tag>
-                <el-tag type="danger" size="small">{{ t('removed') }}: {{ importResult.removed || 0 }}</el-tag>
+                <el-tag v-if="importResult.imported !== undefined" type="success" size="small" style="margin-right:8px">{{ t('imported') }}: {{ importResult.imported || 0 }}</el-tag>
+                <el-tag v-if="importResult.imported !== undefined" type="warning" size="small" style="margin-right:8px">{{ t('skipped') }}: {{ importResult.skipped || 0 }}</el-tag>
+                <el-tag v-if="importResult.added !== undefined" type="success" size="small" style="margin-right:8px">{{ t('added') }}: {{ importResult.added || 0 }}</el-tag>
+                <el-tag v-if="importResult.updated !== undefined" type="warning" size="small" style="margin-right:8px">{{ t('updated') }}: {{ importResult.updated || 0 }}</el-tag>
+                <el-tag v-if="importResult.removed !== undefined" type="danger" size="small">{{ t('removed') }}: {{ importResult.removed || 0 }}</el-tag>
 
                 <div v-if="importResult.addedSkills && importResult.addedSkills.length" style="margin-top:12px">
                     <p style="font-size:13px;font-weight:600;color:#67C23A;">+ {{ t('added') }} ({{ importResult.addedSkills.length }})</p>
@@ -640,6 +642,20 @@
                 return counts
             })
 
+            const importResultTitle = computed(() => {
+                if (state.importMethod === 'json') return t('importResult')
+                return t('scanResult')
+            })
+
+            const importResultSummary = computed(() => {
+                if (state.importMethod === 'json') {
+                    const imp = state.importResult?.imported || 0
+                    const skip = state.importResult?.skipped || 0
+                    return t('imported') + ': ' + imp + ', ' + t('skipped') + ': ' + skip
+                }
+                return t('scanComplete')
+            })
+
             function t(key, params) {
                 const lang = state.language || 'zh-CN'
                 let text = translations[lang]?.[key] || translations['zh-CN'][key] || key
@@ -952,7 +968,7 @@
                 try {
                     const result = await api('/api/scan', {
                         method: 'POST',
-                        body: JSON.stringify({ folderPath: rootPath }),
+                        body: JSON.stringify({ folderPath: rootPath, sync: true }),
                     })
                     await loadData()
                     finishScan(true)
@@ -1171,6 +1187,8 @@
                 editableCategories,
                 filteredSkills,
                 categoryCounts,
+                importResultTitle,
+                importResultSummary,
                 t,
                 translateCategoryName,
                 getCategoryColorClass,
